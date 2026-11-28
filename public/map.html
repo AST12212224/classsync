@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ClassSync — 3D Vector Map</title>
+  <script src="/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=7">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/">ClassSync</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/">Building</a>
+      <a href="/map.html" aria-current="page">3D map</a>
+      <a id="ttLink" href="/timetable.html" hidden>Timetable</a>
+      <a id="adminLink" href="/admin.html" hidden>Admin</a>
+    </nav>
+    <div class="who">
+      <span class="who-id" id="whoami"></span>
+      <div class="notif-wrap" id="notifWrap" hidden>
+        <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Room notifications" title="Room notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="notif-badge" id="notifBadge" hidden></span>
+        </button>
+        <div class="notif-pop" id="notifPop" hidden role="region" aria-label="Today's room updates">
+          <div class="notif-head">
+            <div><b>Room updates</b><span class="hint"> · Today</span></div>
+            <button class="small" id="notifMarkRead" type="button">Mark all read</button>
+          </div>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ico-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button id="logoutBtn" hidden>Log out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel gate-card" id="gate" hidden>
+    <h1>Log in to view the 3D vector map</h1>
+    <p>Sign in from the Building page to inspect today's room, floor, and time vectors in 3D.</p>
+    <a class="btn pri" href="/">Go to Building</a>
+  </section>
+
+  <div class="map-layout" id="mapLayout" hidden>
+    <section class="panel" id="mapPanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Today in 3D</h2>
+          <p class="hint">Drag to orbit, scroll or pinch to zoom, click any block for its vectors.</p>
+        </div>
+        <span class="hint num" id="updated"></span>
+      </div>
+      <div class="row mkctl">
+        <label>Show floor<select id="floorSel"></select></label>
+        <label class="chk"><input type="checkbox" id="vecChk" checked>Vector pointers</label>
+        <button class="small" id="resetView" type="button">Reset view</button>
+      </div>
+      <div class="mapwrap" id="wrap">
+        <canvas id="scene" tabindex="0" aria-label="3D map of rooms by floor and time. Use the arrow keys to turn and + or - to zoom. The same data is listed in the table below."></canvas>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="mkey mt" id="key"></div>
+      <p class="hint mt-sm">Axes: <b>x</b> = room, <b>y</b> = floor, <b>z</b> = time (8 AM to 6 PM). Each arrow begins at the origin and points to the start vector (room id, 15-minute block, floor).</p>
+    </section>
+
+    <div class="map-side">
+      <section class="panel" id="infoPanel" hidden>
+        <h2>Selected vector</h2>
+        <div id="info"><p class="empty">Click a block in the 3D scene or a row in the table below.</p></div>
+      </section>
+
+      <section class="panel" id="probePanel" hidden>
+        <h2>Test a time</h2>
+        <p class="hint">Checks a room and time against today's holds and classes with the clash rule: A × B = 0 and |A|² = |B|².</p>
+        <div class="fields mt-sm">
+          <label>Room<select id="pRoom"></select></label>
+          <label>From<select id="pFrom"></select></label>
+          <label>Till<select id="pTo"></select></label>
+        </div>
+        <div class="row mt"><button class="pri" id="pCheck" type="button">Check</button><button id="pClear" type="button">Clear</button></div>
+        <div class="mt" id="pOut"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" id="listPanel" hidden>
+    <div class="panel-head">
+      <div>
+        <h2>Today's vectors</h2>
+        <p class="hint" id="listHint"></p>
+      </div>
+    </div>
+    <div class="mtwrap"><table class="mtable" id="list"></table></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/common.js?v=7"></script>
+<script type="module" src="/map.js?v=5"></script>
+</body>
+</html>

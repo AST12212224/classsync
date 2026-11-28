@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ClassSync — Admin Console</title>
+  <script src="/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=7">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/">ClassSync</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/">Building</a>
+      <a href="/map.html">3D map</a>
+      <a href="/timetable.html">Timetable</a>
+      <a href="/admin.html" aria-current="page">Admin</a>
+    </nav>
+    <div class="who">
+      <span class="who-id" id="whoami"></span>
+      <div class="notif-wrap" id="notifWrap" hidden>
+        <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Room notifications" title="Room notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="notif-badge" id="notifBadge" hidden></span>
+        </button>
+        <div class="notif-pop" id="notifPop" hidden role="region" aria-label="Today's room updates">
+          <div class="notif-head">
+            <div><b>Room updates</b><span class="hint"> · Today</span></div>
+            <button class="small" id="notifMarkRead" type="button">Mark all read</button>
+          </div>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ico-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button id="logoutBtn">Log out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel gate-card" id="denied" hidden>
+    <h1>Admin access required</h1>
+    <p>This page is for administrators. Log in from the Building page with an admin email.</p>
+    <a class="btn pri" href="/">Go to Building</a>
+  </section>
+
+  <div class="tabs" id="tabs" role="tablist" hidden>
+    <button role="tab" id="tabBuilding" aria-selected="true">Floors and rooms</button>
+    <button role="tab" id="tabStaff" aria-selected="false">Accounts</button>
+  </div>
+
+  <div class="view" id="viewBuilding" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Add a floor</h2>
+          <p class="hint">The floor number sets vertical ordering (0 = ground, highest floor listed first).</p>
+        </div>
+        <button class="pri" id="fAdd">Add floor</button>
+      </div>
+      <div class="fields">
+        <label>Floor number<input id="fLevel" type="number" min="-5" max="200" placeholder="e.g. 3"></label>
+        <label>Floor name<input id="fName" maxlength="60" placeholder="e.g. Third floor (MCA block)"></label>
+      </div>
+      <div class="err" id="fErr"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Floors, classrooms and labs</h2>
+          <p class="hint">Click any room to rename it, change its type, move floors, or delete it.</p>
+        </div>
+      </div>
+      <div id="floors"></div>
+    </section>
+  </div>
+
+  <div class="view" id="viewStaff" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Add an account</h2>
+          <p class="hint">Students, teachers, and admins all log in using a one-time email code once registered here.</p>
+        </div>
+        <button class="pri" id="aAdd">Add account</button>
+      </div>
+      <div class="fields">
+        <label>Name<input id="aName" maxlength="80" placeholder="Prof. A. Sharma"></label>
+        <label>Email<input id="aEmail" type="email" placeholder="a.sharma@spit.ac.in"></label>
+        <label>Role<select id="aRole"></select></label>
+      </div>
+      <div class="err" id="aErr"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Registered accounts</h2>
+      <div class="list mt-sm" id="list"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="edlg">
+  <h2 id="eTitle"></h2>
+  <div class="fields" id="eFields"></div>
+  <div class="err" id="eErr"></div>
+  <div class="row mt-sm"><button class="pri" id="eSave">Save</button><button id="eCancel">Cancel</button><button class="danger" id="eDel">Delete</button></div>
+</dialog>
+
+<dialog id="cdlg">
+  <h2>Confirm action</h2>
+  <p class="hint mt-sm" id="cMsg"></p>
+  <div class="row mt"><button class="danger" id="cOk">Confirm</button><button id="cCancel">Cancel</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="/common.js?v=7"></script>
+<script src="/admin.js?v=6"></script>
+</body>
+</html>

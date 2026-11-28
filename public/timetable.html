@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ClassSync — Weekly Timetable</title>
+  <script src="/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=7">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/">ClassSync</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/">Building</a>
+      <a href="/map.html">3D map</a>
+      <a href="/timetable.html" aria-current="page">Timetable</a>
+      <a id="adminLink" href="/admin.html" hidden>Admin</a>
+    </nav>
+    <div class="who">
+      <span class="who-id" id="whoami"></span>
+      <div class="notif-wrap" id="notifWrap" hidden>
+        <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Room notifications" title="Room notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="notif-badge" id="notifBadge" hidden></span>
+        </button>
+        <div class="notif-pop" id="notifPop" hidden role="region" aria-label="Today's room updates">
+          <div class="notif-head">
+            <div><b>Room updates</b><span class="hint"> · Today</span></div>
+            <button class="small" id="notifMarkRead" type="button">Mark all read</button>
+          </div>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ico-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button id="logoutBtn">Log out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel gate-card" id="denied" hidden>
+    <h1>Timetable access required</h1>
+    <p>This page is for admins and super admins. Log in from the Building page with an admin email.</p>
+    <a class="btn pri" href="/">Go to Building</a>
+  </section>
+
+  <section class="panel" id="pickPanel" hidden>
+    <div class="panel-head">
+      <div>
+        <h2>Choose a batch</h2>
+        <p class="hint">Click any slot in the grid below to assign its subject, room, and faculty. Rooms cannot double-book across batches.</p>
+      </div>
+    </div>
+    <div class="fields">
+      <label>Course<select id="pCourse"></select></label>
+      <label>Semester<select id="pSem"></select></label>
+      <label>Batch<select id="pBatch"></select></label>
+    </div>
+  </section>
+
+  <section class="panel" id="gridPanel" hidden>
+    <div class="panel-head">
+      <div>
+        <h2 id="gridTitle"></h2>
+        <p class="hint" id="gridHint"></p>
+      </div>
+    </div>
+    <div class="ttwrap"><table class="tt" id="grid"></table></div>
+  </section>
+</main>
+
+<dialog id="sdlg">
+  <h2 id="sTitle"></h2>
+  <div class="fields">
+    <label>Subject<input id="sSubject" maxlength="80" placeholder="e.g. Web Technologies"></label>
+    <label>Room<select id="sRoom"></select></label>
+    <label>Faculty<input id="sFaculty" maxlength="80" list="teacherNames" placeholder="e.g. Prof. A. Sharma"></label>
+  </div>
+  <datalist id="teacherNames"></datalist>
+  <div class="err" id="sErr"></div>
+  <div class="row mt-sm"><button class="pri" id="sSave">Save</button><button id="sCancel">Cancel</button><button class="danger" id="sDel">Remove class</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="/common.js?v=7"></script>
+<script src="/timetable.js?v=5"></script>
+</body>
+</html>

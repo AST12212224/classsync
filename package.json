@@ -1,0 +1,26 @@
+{
+  "name": "classsync",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node backend/server.js",
+    "start": "node backend/server.js",
+    "build": "node --check backend/server.js && node --check backend/auth.js && node --check backend/building.js && node --check backend/catalog.js && node --check backend/db.js && node --check backend/mock-db.js && node --check backend/notifications.js && node --check backend/schedule.js && node --check backend/seed.js && node --check backend/timetable.js && node --check public/common.js && node --check public/app.js && node --check public/admin.js && node --check public/timetable.js && node --check public/theme-init.js",
+    "lint": "node --check backend/server.js && node --check backend/auth.js && node --check backend/building.js && node --check backend/catalog.js && node --check backend/db.js && node --check backend/mock-db.js && node --check backend/notifications.js && node --check backend/schedule.js && node --check backend/seed.js && node --check backend/timetable.js && node --check public/common.js && node --check public/app.js && node --check public/admin.js && node --check public/timetable.js && node --check public/theme-init.js",
+    "db:init": "psql \"$DATABASE_URL\" -f backend/schema.sql",
+    "seed": "node backend/seed.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.15",
+    "pg": "^8.13.0",
+    "redis": "^4.7.0",
+    "three": "^0.169.0"
+  }
+}

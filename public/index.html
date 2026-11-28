@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ClassSync — Campus Room Availability</title>
+  <script src="/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=7">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/">ClassSync</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/" aria-current="page">Building</a>
+      <a id="mapLink" href="/map.html" hidden>3D map</a>
+      <a id="ttLink" href="/timetable.html" hidden>Timetable</a>
+      <a id="adminLink" href="/admin.html" hidden>Admin</a>
+    </nav>
+    <div class="who">
+      <span class="who-id" id="whoami"></span>
+      <div class="notif-wrap" id="notifWrap" hidden>
+        <button class="notif-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Room notifications" title="Room notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="notif-badge" id="notifBadge" hidden></span>
+        </button>
+        <div class="notif-pop" id="notifPop" hidden role="region" aria-label="Today's room updates">
+          <div class="notif-head">
+            <div><b>Room updates</b><span class="hint"> · Today</span></div>
+            <button class="small" id="notifMarkRead" type="button">Mark all read</button>
+          </div>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ico-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button class="pri" id="loginBtn">Log in</button>
+      <button id="logoutBtn" hidden>Log out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel gate-card" id="gate">
+    <h1>Check live classroom availability across campus</h1>
+    <p>Sign in with your registered SPIT email using a one-time code, or register a new student account with an @spit.ac.in verification link.</p>
+    <div class="row">
+      <button class="pri" id="gateLoginBtn" type="button">Log in with email code</button>
+      <button id="gateRegisterBtn" type="button">Register</button>
+    </div>
+  </section>
+
+  <section class="panel" id="studentPanel" hidden>
+    <div class="profile-bar" id="studentSummaryBar" hidden>
+      <div class="profile-meta">
+        <b id="studentSummaryTitle">Your class</b>
+        <span class="hint" id="studentSummarySub"></span>
+      </div>
+      <button class="small" id="editStudentBtn" type="button">Edit class</button>
+    </div>
+
+    <div id="studentFormWrap">
+      <div class="panel-head">
+        <div>
+          <h2>Your class</h2>
+          <p class="hint">Saved once to load your daily and weekly timetable automatically.</p>
+        </div>
+        <div class="row">
+          <button id="cancelStudentEdit" type="button" hidden>Cancel</button>
+          <button class="pri" id="saveStudent" type="button">Save class details</button>
+        </div>
+      </div>
+      <div class="fields">
+        <label>Course<select id="sCourse"></select></label>
+        <label>Semester<select id="sSem"></select></label>
+        <label>Batch<select id="sBatch"></select></label>
+      </div>
+    </div>
+
+    <div class="mt" id="nextClassContainer" hidden>
+      <div id="nextClassWidget"></div>
+    </div>
+
+    <div class="mt">
+      <div class="sched-head">
+        <div>
+          <h3 id="myDayTitle">Today's classes</h3>
+          <p class="hint" id="mySchedHint"></p>
+        </div>
+        <div class="seg" id="studentSchedSeg" role="group" aria-label="Schedule view" hidden>
+          <button type="button" data-view="today" aria-pressed="true">Today</button>
+          <button type="button" data-view="week" aria-pressed="false">Full week</button>
+        </div>
+      </div>
+      <div class="list mt-sm" id="myDay"></div>
+      <div class="ttwrap mt-sm" id="myWeekWrap" hidden>
+        <table class="tt tt-readonly" id="myWeek"></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="teacherPanel" hidden>
+    <div class="profile-bar" id="teacherSummaryBar" hidden>
+      <div class="profile-meta">
+        <b id="teacherSummaryTitle">Availability</b>
+        <span class="hint" id="teacherSummarySub"></span>
+      </div>
+      <button class="small" id="editTeacherBtn" type="button">Edit availability</button>
+    </div>
+
+    <div id="teacherFormWrap">
+      <div class="panel-head">
+        <div>
+          <h2>Your availability details</h2>
+          <p class="hint">Students and colleagues can see where to find you when you have no class.</p>
+        </div>
+        <div class="row">
+          <button id="cancelTeacherEdit" type="button" hidden>Cancel</button>
+          <button class="pri" id="saveTeacher" type="button">Save my details</button>
+        </div>
+      </div>
+      <div class="fields">
+        <label>Name<input id="tName" maxlength="80" placeholder="Prof. A. Sharma"></label>
+        <label>Courses you teach<input id="tCourses" maxlength="300" placeholder="DBMS, Operating Systems"></label>
+        <label>When free, I am at<select id="tPlace"><option value="">Select</option><option value="classroom">Classroom</option><option value="office_desk">Office desk</option></select></label>
+        <label>Room or desk<input id="tWhere" maxlength="100" placeholder="e.g. Staff room, 3rd floor"></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel campus-toggle-bar" id="campusExplorerBar" hidden>
+    <div>
+      <h2>Campus rooms & faculty directory</h2>
+      <p class="hint num" id="campusSummarySub">Check live room availability or find where a teacher is seated.</p>
+    </div>
+    <button id="toggleCampusExplorer" type="button" aria-expanded="false">Explore rooms & faculty</button>
+  </section>
+
+  <div class="campus-section" id="campusSection" hidden>
+    <section class="kpi-strip" id="kpiStrip" aria-label="Building availability summary">
+      <div class="kpi-cell">
+        <span class="kpi-lbl">Total rooms</span>
+        <span class="kpi-val" id="kpiTotal">0</span>
+        <span class="kpi-sub" id="kpiUpdated">Loading status…</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-lbl">Free right now</span>
+        <span class="kpi-val free" id="kpiFree">0</span>
+        <span class="kpi-sub" id="kpiFreeSub">Available for booking</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-lbl">Occupied right now</span>
+        <span class="kpi-val occ" id="kpiOcc">0</span>
+        <span class="kpi-sub">Timetabled or held</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-lbl">Active floors</span>
+        <span class="kpi-val" id="kpiFloors">0</span>
+        <span class="kpi-sub" id="kpiLabsSub">0 labs tracked</span>
+      </div>
+    </section>
+
+    <div class="workspace" id="workspace">
+      <section class="panel" id="buildingPanel">
+        <div class="panel-head">
+          <div>
+            <h2>Building directory</h2>
+            <p class="hint">Filter by availability or search floors, rooms, subjects, and faculty.</p>
+          </div>
+          <div class="legend">
+            <span><i class="f"></i>Free</span>
+            <span><i class="o"></i>Occupied</span>
+            <span class="hint num" id="updated"></span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="seg" id="filterSeg" role="group" aria-label="Filter rooms by availability">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="free" aria-pressed="false">Free now</button>
+            <button type="button" data-filter="occ" aria-pressed="false">Occupied</button>
+            <button type="button" data-filter="lab" aria-pressed="false">Labs</button>
+          </div>
+          <div class="toolbar-right">
+            <input class="search" id="roomSearch" type="search" placeholder="Search floor, room, subject…" aria-label="Search floors and rooms">
+            <button class="small" id="toggleAllFloors" type="button">Expand all</button>
+          </div>
+        </div>
+
+        <div class="tower" id="tower"></div>
+      </section>
+
+      <aside class="panel inspector-pane" id="inspectorPanel" aria-label="Live room inspector">
+        <div id="inspectorBody">
+          <div class="inspector-empty">
+            <b>Live room inspector</b>
+            <span>Select any room tile from the building directory to inspect today's schedule, live occupancy, and hold controls.</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="panel" id="dirPanel">
+      <div class="panel-head">
+        <div>
+          <h2>Faculty directory</h2>
+          <p class="hint">Where to find a teacher when they have no class.</p>
+        </div>
+        <input class="search" id="dirSearch" type="search" placeholder="Search name or course" aria-label="Search teachers">
+      </div>
+      <div class="list" id="dir"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <div class="auth-head">
+    <h2 id="authTitle">Log in</h2>
+    <div class="seg" id="authModeSeg" role="group" aria-label="Account action">
+      <button type="button" data-mode="login" aria-pressed="true">Log in</button>
+      <button type="button" data-mode="register" aria-pressed="false">Register</button>
+    </div>
+  </div>
+  <p class="hint" id="lStep"></p>
+  <div class="fields" id="authFields">
+    <label id="rNameWrap" hidden>Full name<input id="rName" maxlength="80" autocomplete="name" placeholder="Aarav Mehta"></label>
+    <label id="lEmailWrap">Email<input id="lEmail" type="email" autocomplete="email" placeholder="name@spit.ac.in"></label>
+    <label id="otpWrap" hidden>Code<input id="lOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits"></label>
+  </div>
+  <div class="err" id="lErr"></div>
+  <div class="row mt-sm"><button class="pri" id="doLogin" type="button">Send code</button><button id="cancelLogin" type="button">Cancel</button></div>
+</dialog>
+
+<dialog id="hdlg">
+  <h2 id="hTitle">Hold room</h2>
+  <p class="hint">Pick when you will use the room today, in 15-minute steps.</p>
+  <div class="fields"><label>From<select id="hFrom"></select></label><label>Till<select id="hTo"></select></label></div>
+  <div class="err" id="hErr"></div>
+  <div class="row mt-sm"><button class="pri" id="hOk">Hold room</button><button id="hCancel">Cancel</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/common.js?v=7"></script>
+<script src="/app.js?v=7"></script>
+</body>
+</html>
