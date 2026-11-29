@@ -35,9 +35,13 @@ var py = function (f) { return f.level * FY; };
 var pz = function (t) { return (mins(t) - DAY0) / STEP * TZ; };
 var ZEND = (DAY_END - DAY0) / STEP * TZ;
 var key = function (x) { return x.kind + ':' + x.id; };
-var holding = function (x) { return !x.freed_by; };
+var isEnded = function (x) { return !!(data && data.now && x && x.to <= data.now.time); };
+var holding = function (x) { return !x.freed_by && !isEnded(x); };
 function itemVectors(x) { var r = rooms[x.room_id]; return vectors(r.id, r.floor.level, blocks(x.from, x.to)); }
-function kindLabel(x) { return x.freed_by ? 'Class freed today' : x.kind === 'class' ? 'Timetabled class' : 'Hold'; }
+function kindLabel(x) {
+  var base = x.freed_by ? 'Class freed today' : x.kind === 'class' ? 'Timetabled class' : 'Hold';
+  return isEnded(x) ? base + ' · Ended' : base;
+}
 function itemLine(x) {
   var r = rooms[x.room_id];
   return r.name + ' · ' + r.floor.name + ' · ' + t12(x.from) + '–' + t12(x.to);
@@ -49,7 +53,13 @@ function readColors() {
   var s = getComputedStyle(document.documentElement);
   ['--bg', '--card', '--ink', '--mut', '--line', '--free', '--occ', '--focus', '--cls'].forEach(function (k) { css[k] = s.getPropertyValue(k).trim(); });
 }
-function kindColor(x) { return isMyCurrentClass(x) ? css['--focus'] : x.freed_by ? css['--free'] : x.kind === 'class' ? css['--cls'] : css['--occ']; }
+function kindColor(x) {
+  return isMyCurrentClass(x) ? css['--focus']
+    : isEnded(x) ? css['--mut']
+    : x.freed_by ? css['--free']
+    : x.kind === 'class' ? css['--cls']
+    : css['--occ'];
+}
 
 // ---- three.js scene ----
 var canvas = $('scene'), wrap = $('wrap');
@@ -271,7 +281,7 @@ function build(reframe) {
         new THREE.LineBasicMaterial({ color: css['--ink'] }));
       ring.position.copy(m.position); world.add(ring);
     }
-    if (showVec && holding(x) || on || mine) arrow(tipOf(x), kindColor(x), mine || on ? 1 : selected ? 0.15 : 0.55, mine || on ? 0.75 : 0.45);
+    if ((showVec && holding(x)) || on || mine) arrow(tipOf(x), kindColor(x), mine || on ? 1 : selected ? 0.15 : 0.55, mine || on ? 0.75 : 0.45);
   });
 
   if (probe && (!focus || String(probe.room.floor.id) === focus)) {
@@ -304,7 +314,8 @@ function renderInfo() {
   box.appendChild(el('p', null, 'It covers ' + V.length + ' fifteen-minute block' + (V.length === 1 ? '' : 's') +
     ', so the server checks ' + V.length + ' vector' + (V.length === 1 ? '' : 's') + ' (room id, block, floor):'));
   box.appendChild(vecList(V));
-  if (x.freed_by) box.appendChild(el('p', 'hint mt', 'Freed classes are left out of the clash check, so this room can be held again.'));
+  if (isEnded(x)) box.appendChild(el('p', 'hint mt', 'This slot ended at ' + t12(x.to) + ', so the room is automatically free now and left out of live clash checks.'));
+  else if (x.freed_by) box.appendChild(el('p', 'hint mt', 'Freed classes are left out of the clash check, so this room can be held again.'));
   box.appendChild(el('div', 'row mt', null, [btn('Clear selection', function () { select(null); })]));
 }
 function btn(text, fn) { var b = el('button', 'small', text); b.onclick = fn; return b; }
@@ -317,9 +328,9 @@ function renderList() {
   t.appendChild(el('thead', null, null, [el('tr', null, null, ['Room', 'Floor', 'Time', 'What', 'First vector', ''].map(function (h) { return el('th', null, h); }))]));
   var body = el('tbody');
   shown.slice().sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }).forEach(function (x) {
-    var r = rooms[x.room_id], on = selected && key(x) === key(selected), mine = isMyCurrentClass(x);
+    var r = rooms[x.room_id], on = selected && key(x) === key(selected), mine = isMyCurrentClass(x), ended = isEnded(x);
     var sw = el('i', 'sw'); sw.style.background = kindColor(x);
-    var rowCls = [on ? 'on' : '', mine ? 'my-now' : ''].filter(Boolean).join(' ') || null;
+    var rowCls = [on ? 'on' : '', mine ? 'my-now' : '', ended ? 'ended' : ''].filter(Boolean).join(' ') || null;
     body.appendChild(el('tr', rowCls, null, [
       el('td', null, r.name), el('td', null, r.floor.name), el('td', null, t12(x.from) + '–' + t12(x.to)),
       el('td', null, null, [sw, document.createTextNode((mine ? 'Your class now · ' : '') + kindLabel(x) + (x.subject ? ' · ' + x.subject : ''))]),
@@ -330,7 +341,7 @@ function renderList() {
 }
 function renderKey() {
   var k = $('key'); k.textContent = '';
-  var pairs = [['--occ', 'Hold'], ['--cls', 'Timetabled class'], ['--free', 'Class freed today'], ['--focus', myBatchLabel ? 'Now / Your current class' : 'Now']];
+  var pairs = [['--occ', 'Hold'], ['--cls', 'Timetabled class'], ['--free', 'Class freed today'], ['--mut', 'Ended (room free)'], ['--focus', myBatchLabel ? 'Now / Your current class' : 'Now']];
   pairs.forEach(function (p) {
     var i = el('i'); i.style.background = css[p[0]];
     k.appendChild(el('span', null, null, [i, document.createTextNode(p[1])]));
@@ -373,8 +384,12 @@ function runProbe() {
     out.appendChild(el('div', 'vec', 'A × B = ' + vtext(cross(found.a, found.b)) + '   |A|² = |B|² = ' + len2(found.a)));
     out.appendChild(el('p', 'hint mt', 'The vectors point the same way and are equally long, so it is the same room, block and floor. The server would refuse this hold.'));
   } else {
-    out.appendChild(el('p', 'okmsg', 'No clash. ' + r.name + ' is free from ' + t12(from) + ' to ' + t12(to) + '.'));
-    out.appendChild(el('p', 'hint', 'None of its ' + A.length + ' vectors matches a vector of today’s holds and classes.'));
+    out.appendChild(el('p', 'okmsg', 'No active clash. ' + r.name + ' is free from ' + t12(from) + ' to ' + t12(to) + '.'));
+    if (data && data.now && to <= data.now.time) {
+      out.appendChild(el('p', 'hint', 'Note: ' + t12(from) + '–' + t12(to) + ' has already ended for today, so past slots are excluded from live holds.'));
+    } else {
+      out.appendChild(el('p', 'hint', 'None of its ' + A.length + ' vectors matches a vector of today’s active holds and classes.'));
+    }
   }
   if (focus && String(r.floor.id) !== focus) { focus = String(r.floor.id); $('floorSel').value = focus; build(true); renderList(); }
   else build(false);
@@ -454,7 +469,7 @@ api('/me').then(function (d) {
       }
     }
     setupProbe();
-    setInterval(function () { if (!document.hidden) load(false).catch(function () {}); }, 60000); // keep "now" moving
+    setInterval(function () { if (!document.hidden) load(false).catch(function () {}); }, 15000); // keep "now" and ended slots moving
     window.addEventListener('cs-room-activity', function () { load(false).catch(function () {}); });
   });
 }).catch(function (e) {

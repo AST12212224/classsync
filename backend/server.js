@@ -133,7 +133,12 @@ app.delete('/api/admin/users/:id', requireAuth(...ADMINS), async (req, res) => {
   res.json({ ok: true });
 });
 
+// Body-parser sends a PayloadTooLargeError when the JSON body exceeds the 10 KB limit.
+// Catch it here so the client gets a clean 413 instead of a generic 500.
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body too large (limit: 10 KB).' });
+  }
   console.error(err);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
 });

@@ -15,6 +15,11 @@ const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true });
 const MAX_HOLDS = 2; // a teacher may hold at most this many rooms at the same time (admins are not limited)
 const hh = (h) => `${String(h).padStart(2, '0')}:00`;
 const t12 = (t) => { const h = Number(t.slice(0, 2)); return `${h % 12 || 12}:${t.slice(3, 5)} ${h < 12 ? 'AM' : 'PM'}`; };
+const currentQuarterStart = (timeStr) => {
+  const h = Number(timeStr.slice(0, 2));
+  const q = Math.floor(Number(timeStr.slice(3, 5)) / 15) * 15;
+  return `${String(h).padStart(2, '0')}:${String(q).padStart(2, '0')}`;
+};
 
 // Today's holds and timetabled classes for one room (or all rooms when roomId is null).
 // A class a teacher freed for today comes back with freed_by set and does not occupy the room.
@@ -90,6 +95,9 @@ router.post('/rooms/:id/bookings', requireAuth(...STAFF), async (req, res) => {
     return res.status(400).json({ error: 'Add the faculty name and a from-to time between 8:00 AM and 6:00 PM, in 15-minute steps.' });
   }
   const t = now();
+  if (to <= t.time || from < currentQuarterStart(t.time)) {
+    return res.status(400).json({ error: 'Cannot hold a time slot that has already passed.' });
+  }
   const db = await pg.connect();
   try {
     await db.query('BEGIN');
@@ -157,8 +165,11 @@ router.delete('/bookings/:id', requireAuth(...STAFF), async (req, res) => {
   if (b.created_by !== req.user.id && !ADMINS.includes(req.user.role)) {
     return res.status(403).json({ error: 'You can only release rooms you held.' });
   }
-  await pg.query('DELETE FROM bookings WHERE id = $1', [b.id]);
   const t = now();
+  if (b.day < t.date || (b.day === t.date && b.to_time <= t.time)) {
+    return res.status(400).json({ error: 'This hold has already ended and the room is automatically free.' });
+  }
+  await pg.query('DELETE FROM bookings WHERE id = $1', [b.id]);
   if (b.day === t.date) {
     await publishNotification({
       day: t.date,
@@ -191,6 +202,9 @@ router.post('/classes/:id/free', requireAuth(...STAFF), async (req, res) => {
       WHERE t.id = $1`, [toId(req.params.id)]);
   if (!c) return res.status(404).json({ error: 'Class not found.' });
   if (c.day !== t.day) return res.status(400).json({ error: 'You can only free a class that is on today.' });
+  if (hh(c.time_slot + 1) <= t.time) {
+    return res.status(400).json({ error: 'That class slot has already ended for today.' });
+  }
   const { rows: inserted } = await pg.query(
     `INSERT INTO cancellations (timetable_id, day, cancelled_by) VALUES ($1,$2,$3)
      ON CONFLICT (timetable_id, day) DO NOTHING RETURNING timetable_id`, [c.id, t.date, req.user.id]);
@@ -231,6 +245,10 @@ router.delete('/classes/:id/free', requireAuth(...STAFF), async (req, res) => {
     if (c.cancelled_by !== req.user.id && !ADMINS.includes(req.user.role)) {
       await db.query('ROLLBACK');
       return res.status(403).json({ error: 'Only the teacher who released this class can undo it.' });
+    }
+    if (hh(c.time_slot + 1) <= t.time) {
+      await db.query('ROLLBACK');
+      return res.status(400).json({ error: 'That class slot has already ended for today.' });
     }
     await db.query('SELECT pg_advisory_xact_lock($1)', [c.room_id]);
     const mine = vectors(c.room_id, c.level, slotBlocks(c.time_slot));

@@ -3,7 +3,7 @@ var expandedFloors = {}, selRoom = null, sched = null;
 var filterMode = 'all', searchQuery = '', didInitFloor = false;
 var studentEditing = false, teacherEditing = false, studentExplorerOpen = false;
 var studentSchedTab = 'today', studentRows = [];
-var istBaselineSec = null, istFetchedAtMs = 0, lastCountdownHour = null;
+var istBaselineSec = null, istFetchedAtMs = 0, lastCountdownBlock = null, liveSyncPending = false;
 
 fillSelect($('sCourse'), COURSES, 'Select');
 fillSelect($('sSem'), SEMESTERS, 'Select');
@@ -18,6 +18,20 @@ function hasTeacherProfile() {
 function currentIstSec() {
   if (istBaselineSec == null) return 0;
   return istBaselineSec + Math.floor((Date.now() - istFetchedAtMs) / 1000);
+}
+function currentIstHHMM() {
+  var sec = currentIstSec();
+  var h = Math.floor(sec / 3600) % 24;
+  var m = Math.floor((sec % 3600) / 60);
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+function hasExpiredOccupiedRoom(hhmm) {
+  var floors = building.floors || [];
+  return floors.some(function (f) {
+    return f.rooms.some(function (r) {
+      return (r.busy && r.busy.to <= hhmm) || (!r.busy && r.next_at && r.next_at <= hhmm);
+    });
+  });
 }
 function fmtCountdown(sec) {
   sec = Math.max(0, Math.floor(sec));
@@ -46,7 +60,7 @@ function loadBuilding() {
     if (d.now && d.now.time) {
       istBaselineSec = Number(d.now.time.slice(0, 2)) * 3600 + Number(d.now.time.slice(3, 5)) * 60 + (Number(d.now.seconds) || 0);
       istFetchedAtMs = Date.now();
-      lastCountdownHour = Number(d.now.time.slice(0, 2));
+      lastCountdownBlock = Math.floor(istBaselineSec / 900);
     }
     if (!didInitFloor && d.floors && d.floors.length) {
       expandedFloors[d.floors[0].id] = true;
@@ -309,6 +323,10 @@ function clampEndTime(fromVal, ends, nextFrom) {
 }
 function openHold(r) {
   var times = holdTimes(), from = $('hFrom'), to = $('hTo');
+  if (times.length < 2) {
+    toast('Booking hours (8:00 AM–6:00 PM IST) have ended for today.');
+    return;
+  }
   var opts = function (list) { return list.map(function (t) { return { value: t, label: t12(t) }; }); };
   var fillTo = function () {
     var ends = times.filter(function (t) { return t > from.value; }), keep = to.value;
@@ -453,17 +471,24 @@ function detail() {
   var list = el('div', 'list');
   if (!sched.items.length) list.appendChild(el('div', 'empty', 'Nothing scheduled here today.'));
   sched.items.forEach(function (i) {
+    var ended = i.to <= now;
     var who = [i.faculty, i.batch].filter(Boolean).join(' · ');
-    var note = i.freed_by ? ' · released today by ' + i.freed_by : i.kind === 'class' ? ' · Timetable' : ' · Hold';
-    var row = el('div', 'item' + (i === current ? ' now' : '') + (i.freed_by ? ' freed' : ''), null, [
+    var note = i.freed_by
+      ? ' · released today by ' + i.freed_by + (ended ? ' · Ended' : '')
+      : (i.kind === 'class' ? ' · Timetable' : ' · Hold') + (ended ? ' · Ended' : '');
+    var row = el('div', 'item' + (i === current ? ' now' : '') + (i.freed_by ? ' freed' : '') + (ended ? ' ended' : ''), null, [
       el('span', 't', t12(i.from) + '–' + t12(i.to)),
       el('div', 'n', null, [
         el('b', null, i.subject || (i.kind === 'class' ? 'Class' : 'Held')),
         el('small', null, (who || 'Room hold') + note)
       ])
     ]);
-    var act = staff && i !== current && freeAction(i, i.kind === 'class' ? 'Release' : 'Release');
-    if (act) row.appendChild(act);
+    if (ended) {
+      row.appendChild(el('span', 'state-txt', 'Ended'));
+    } else {
+      var act = staff && i !== current && freeAction(i, 'Release');
+      if (act) row.appendChild(act);
+    }
     list.appendChild(row);
   });
   d.appendChild(list);
@@ -498,30 +523,35 @@ function freeAction(i, label) {
 function bookForm() {
   var f = el('div', 'mt'), q = {};
   f.appendChild(el('h3', null, 'Hold this room'));
+  var times = holdTimes();
+  if (times.length < 2) {
+    f.appendChild(el('p', 'hint mt-sm', 'Booking hours (8:00 AM\u20136:00 PM IST) have ended for today. All rooms are automatically free until tomorrow.'));
+    return f;
+  }
+  var opts = function (list) { return list.map(function (t) { return { value: t, label: t12(t) }; }); };
   var fields = el('div', 'fields mt-sm');
   [['faculty', 'Faculty'], ['subject', 'Subject (optional)'], ['from', 'From'], ['to', 'To']].forEach(function (x) {
     var inp;
     if (x[0] === 'from' || x[0] === 'to') {
       inp = el('select');
-      fillSelect(inp, (x[0] === 'from' ? TIMES.slice(0, -1) : TIMES.slice(1)).map(function (t) { return { value: t, label: t12(t) }; }));
     } else { inp = el('input'); inp.maxLength = 80; }
     q[x[0]] = inp;
     fields.appendChild(el('label', null, x[1], [inp]));
   });
   q.faculty.value = user.name || '';
-  var n = sched.now.time, start = TIMES.filter(function (t) { return t <= n; }).pop() || TIMES[0];
-  if (start === TIMES[TIMES.length - 1]) start = TIMES[TIMES.length - 2];
   var nextAfter = function (fromVal) {
     var nxt = sched.items.filter(function (i) { return !i.freed_by && i.from > fromVal; })[0];
     return nxt ? nxt.from : null;
   };
-  q.from.value = start;
-  q.to.value = clampEndTime(start, TIMES.filter(function (t) { return t > start; }), nextAfter(start));
-  q.from.onchange = function () {
-    if (q.to.value <= q.from.value) {
-      q.to.value = clampEndTime(q.from.value, TIMES.filter(function (t) { return t > q.from.value; }), nextAfter(q.from.value));
-    }
+  var fillTo = function () {
+    var ends = times.filter(function (t) { return t > q.from.value; });
+    fillSelect(q.to, opts(ends));
+    q.to.value = clampEndTime(q.from.value, ends, nextAfter(q.from.value));
   };
+  fillSelect(q.from, opts(times.slice(0, -1)));
+  q.from.value = times[0];
+  fillTo();
+  q.from.onchange = fillTo;
   var err = el('div', 'err'), btn = el('button', 'pri', 'Hold room');
   btn.type = 'button';
   btn.onclick = function () {
@@ -800,7 +830,7 @@ $('logoutBtn').onclick = function () {
   api('/auth/logout', 'POST').catch(function () {}).then(function () {
     user = null; selRoom = null; expandedFloors = {}; didInitFloor = false;
     studentRows = []; studentEditing = false; teacherEditing = false; studentExplorerOpen = false;
-    studentSchedTab = 'today'; istBaselineSec = null;
+    studentSchedTab = 'today'; istBaselineSec = null; lastCountdownBlock = null; liveSyncPending = false;
     renderAuth(); toast('Logged out');
   });
 };
@@ -848,20 +878,25 @@ $('toggleCampusExplorer').onclick = function () {
 };
 
 function syncLiveView() {
-  if (!user) return;
+  if (!user || liveSyncPending) return;
+  liveSyncPending = true;
   loadBuilding().then(function () {
     renderKpis();
     renderTower();
     if (selRoom) loadSched();
     if (user.role === 'student') loadMyDay();
-  }).catch(function () {});
+  }).catch(function () {}).then(function () {
+    liveSyncPending = false;
+  });
 }
 
 setInterval(function () {
-  if (!user || document.hidden) return;
-  var nowHour = Math.floor(currentIstSec() / 3600);
-  if (lastCountdownHour !== null && nowHour !== lastCountdownHour) {
-    lastCountdownHour = nowHour;
+  if (!user || document.hidden || istBaselineSec == null) return;
+  var nowSec = currentIstSec();
+  var nowBlock = Math.floor(nowSec / 900);
+  var hhmm = currentIstHHMM();
+  if ((lastCountdownBlock !== null && nowBlock !== lastCountdownBlock) || hasExpiredOccupiedRoom(hhmm)) {
+    lastCountdownBlock = nowBlock;
     syncLiveView();
     return;
   }
