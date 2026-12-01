@@ -3,26 +3,68 @@ const { Pool } = require('pg');
 const { createClient } = require('redis');
 const { createMockPg, createMockRedis } = require('./mock-db');
 
-let activePg = process.env.DATABASE_URL
+const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
+const connectionErrorCodes = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+  'EPIPE',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+let usingMockPg = !hasDatabaseUrl;
+let activePg = hasDatabaseUrl
   ? new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2000 })
   : createMockPg();
 
-if (!process.env.DATABASE_URL) {
+if (!hasDatabaseUrl) {
   console.warn('[AI Studio] DATABASE_URL not set — using in-memory PostgreSQL mock');
 }
 
+function isConnectionError(err) {
+  const code = String(err && err.code || '');
+  return code.startsWith('08') || connectionErrorCodes.has(code) ||
+    (err && err.message === 'timeout expired');
+}
+
+function switchToMockPg(err) {
+  if (usingMockPg || !hasDatabaseUrl || !isConnectionError(err)) return false;
+
+  console.warn('[AI Studio] PostgreSQL unreachable — switching to in-memory mock:', err.message);
+  const pool = activePg;
+  activePg = createMockPg();
+  usingMockPg = true;
+  pool.end().catch((closeError) => {
+    console.warn('[AI Studio] Failed to close PostgreSQL pool:', closeError.message);
+  });
+  return true;
+}
+
 const pg = {
-  query: (...args) => activePg.query(...args),
-  connect: async () => {
+  query: async (...args) => {
+    const database = activePg;
     try {
-      return await activePg.connect();
+      return await database.query(...args);
     } catch (err) {
-      if (process.env.DATABASE_URL) {
-        console.warn('[AI Studio] PostgreSQL unreachable — switching to in-memory mock:', err.message);
-        activePg = createMockPg();
-        return activePg.connect();
-      }
-      throw err;
+      if (database !== activePg) return activePg.query(...args);
+      if (!switchToMockPg(err)) throw err;
+      return activePg.query(...args);
+    }
+  },
+  connect: async () => {
+    const database = activePg;
+    try {
+      return await database.connect();
+    } catch (err) {
+      if (database !== activePg) return activePg.connect();
+      if (!switchToMockPg(err)) throw err;
+      return activePg.connect();
     }
   },
   end: () => activePg.end(),

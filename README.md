@@ -41,10 +41,12 @@ npm start              # Runs on http://localhost:3000
 ```
 
 **How In-Memory Mode Works:**
-- **Auto-Detection & Fallback**: On startup, the database layer checks `DATABASE_URL` and `REDIS_URL`. If either is unset—or fails to connect within 2 seconds—the app automatically switches to an in-memory JavaScript compatibility layer.
+- **Auto-Detection & Fallback**: On startup, the database layer checks `DATABASE_URL` and `REDIS_URL`. If either is unset—or the service is unreachable—the app automatically switches to an in-memory JavaScript compatibility layer. PostgreSQL SQL/configuration errors are still reported rather than silently treated as an outage.
 - **In-Memory Redis**: Uses a process-local `Map` storing `{ val, exp }` pairs with lazy TTL expiration on reads/writes (`EX`, `NX`, `KEEPTTL`, `INCR`, `EXPIRE`) for 5-minute OTPs, 15-minute registration tokens, 60-second cooldowns, and rate limits.
 - **In-Memory PostgreSQL**: Seeds arrays/maps at startup from the campus catalog (6 floors, 72 rooms, 288 batches, weekly timetable, and all pre-setup role accounts) and routes parameterized SQL (`$1`, `$2`, ...) queries, joins, overlap checks, and transactions in RAM.
 - **Caveat**: Because state lives in Node.js memory, restarting the server resets bookings, new accounts, and sessions back to the initial seed.
+
+For a local demo, set `DEMO_TIME=10:30` in `.env` and restart the server. Schedule views and booking-time checks will use that 24-hour time while keeping today's date and weekday. Remove the setting after recording; the override is rejected when `NODE_ENV=production`.
 
 ---
 
