@@ -24,7 +24,7 @@ let activePg = hasDatabaseUrl
   : createMockPg();
 
 if (!hasDatabaseUrl) {
-  console.warn('[AI Studio] DATABASE_URL not set — using in-memory PostgreSQL mock');
+  console.warn('DATABASE_URL not set — using in-memory PostgreSQL mock');
 }
 
 function isConnectionError(err) {
@@ -36,12 +36,12 @@ function isConnectionError(err) {
 function switchToMockPg(err) {
   if (usingMockPg || !hasDatabaseUrl || !isConnectionError(err)) return false;
 
-  console.warn('[AI Studio] PostgreSQL unreachable — switching to in-memory mock:', err.message);
+  console.warn('PostgreSQL unreachable — switching to in-memory mock:', err.message);
   const pool = activePg;
   activePg = createMockPg();
   usingMockPg = true;
   pool.end().catch((closeError) => {
-    console.warn('[AI Studio] Failed to close PostgreSQL pool:', closeError.message);
+    console.warn(' Failed to close PostgreSQL pool:', closeError.message);
   });
   return true;
 }
@@ -75,7 +75,7 @@ let activeRedis = process.env.REDIS_URL
   : createMockRedis();
 
 if (!process.env.REDIS_URL) {
-  console.warn('[AI Studio] REDIS_URL not set — using in-memory Redis mock');
+  console.warn('REDIS_URL not set — using in-memory Redis mock');
 } else {
   activeRedis.on('error', (e) => console.error('Redis error:', e.message));
 }
@@ -87,7 +87,7 @@ const redis = {
     try {
       return await activeRedis.connect();
     } catch (err) {
-      console.warn('[AI Studio] Redis unreachable — switching to in-memory mock:', err.message);
+      console.warn(' Redis unreachable — switching to in-memory mock:', err.message);
       activeRedis = createMockRedis();
       return activeRedis.connect();
     }
