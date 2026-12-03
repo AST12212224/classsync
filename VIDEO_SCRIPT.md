@@ -1,95 +1,123 @@
-# ClassSync – 10 min Video Script
+# ClassSync – SE ISE Video Script (≈14 min)
 
 Dec 3, 2026
 
-## Branch check
-
-- **Latest branch: `v2`**, by Puneet. Last commit `a2390a4` "fixed bugs" on 1 Dec 2026. It has 4 commits from 28 Nov to 1 Dec.
-- **`main` is v1.** Last commit `4d05116` "Store sessions in PostgreSQL and fix refresh token edge cases" on 15 Oct 2026.
-- `ui-design` (Puneet, 7 Oct) is older and not needed.
-- `v2` is **not merged** into `main`. It has its own separate git history, so the two branches share no commits. Compared with `main` it changes 30 files: about 5,500 lines added and 611 removed.
-- There are no PRs and no forks.
+**Brief:** Software Engineering ISE video, 12–15 minutes. Ma'am asked us to show the project directly, then briefly explain the code changes from the old version to the new one. We frame the whole video as a software engineering story: **process → requirements → design → build v1 → find its limits → maintain it into v2 → test → conclude.**
 
 ## Run sheet
 
-Every speaker gets **3 min 20 s**.
-
-| Time | Speaker | Segment | Branch |
+| Time | Speaker | Segment | SE topics covered |
 | --- | --- | --- | --- |
-| 0:00 – 3:20 | Aadesh | Intro, v1 demo, database + Redis, v1 limitations | `main` |
-| 3:20 – 6:40 | Puneet | v2 live demo | `v2` |
-| 6:40 – 10:00 | Aditi | Code changes v1 → v2 | `v2` (VS Code / GitHub compare) |
+| 0:00 – 5:00 | Aditi | Already recorded (not changed) | Objectives, gaps, implementation, 3D model |
+| 5:00 – 9:30 | Aadesh | Process, requirements, design, v1 demo, DB + Redis, v1 limitations | SDLC model, SRS, architecture, DB design |
+| 9:30 – 14:00 | Puneet | Maintenance: v2 demo, code changes, testing, conclusion | Change requests, maintenance types, testing, future scope |
 
-## Aadesh: Intro + v1 (3 min 20 s)
+> Watch Aditi's video before recording. Wherever she already explains something (e.g. the 3D model or the gaps), say one line ("as Aditi showed…") and move on, so nothing is repeated.
 
-**0:00 – 0:40: The problem and the team**
+## Part 1: Aditi (0:00 – 5:00, pre-recorded)
 
-- Hook: "At SPIT, students walk floor to floor looking for where their lecture moved. ClassSync: *No more wandering, just learning.*"
-- Introduce the team: Aadesh (v1), Puneet (v2), Aditi (code walkthrough).
-- One line: a real-time timetable and classroom allocation system. Teachers update room status, students pick their batch and semester, and everyone knows where the class is right away.
+Used as recorded: project objectives, gaps in the current system, implementation overview and the 3D model. End on a hand-off line to Aadesh if possible; otherwise Aadesh opens with one.
 
-**0:40 – 1:00: Stack and roles**
+## Part 2: Aadesh (5:00 – 9:30, 4 min 30 s)
 
-- Node.js + Express backend, PostgreSQL for data, Redis for OTPs and rate limits, plain HTML/CSS/JS frontend.
-- Roles in v1: student, teacher, timetable manager, admin, super admin.
+**5:00 – 5:30: Process model**
 
-**1:00 – 2:10: v1 demo on `main`**
+- "We followed an **iterative and incremental** model. The first increment was v1, which we built, deployed and reviewed. The feedback became change requests for the second increment, v2."
+- Timeline: topic finalised 4 Oct → v1 deployed on Railway 8 Oct → v1 hardened (refresh tokens, sessions in PostgreSQL) by 15 Oct → review with ma'am → v2 built 28 Nov – 1 Dec.
+- Version control: GitHub, with v1 on `main` and v2 on the `v2` branch.
 
-1. OTP login with an `@spit.ac.in` email. The code prints in the terminal when SMTP is not set.
-2. Admin page: add floors, classrooms, labs and teachers. Timetable page: plan a batch's week.
-3. Building view: teachers **Hold** and **Release** rooms, including timetabled classes, with bookings in India time.
-4. Security: 7-day access token, 6-month refresh token (weekly for admins), and sessions stored in PostgreSQL so logout ends access at once.
+**5:30 – 6:15: Requirements (SRS in short)**
 
-**2:10 – 2:30: Database + Redis, logged in as super admin (max 20 s)**
+- **Functional:** OTP login with the college email · admin manages floors, rooms, labs and teachers · weekly timetable per batch · live building view (red = occupied, green = free) · teachers hold or release rooms · clash detection.
+- **Non-functional:** security (OTP stored as a hash, httpOnly cookies, rate limiting, parameterised SQL) · performance (Redis for OTPs and limits) · correctness of time (all times in India time) · usability (plain web pages, no install).
 
-The app has no built-in database viewer, so log in as super admin in the browser, then switch to a terminal that is already open (or pgAdmin / RedisInsight):
+**6:15 – 7:00: Design**
 
-1. `psql $DATABASE_URL -c '\dt'`: show the tables (users, sessions, floors, rooms, timetable, bookings).
-2. `SELECT id, email, role FROM users;`: the super admin row and the roles.
-3. `SELECT user_id, login_at, left(refresh_hash,12) FROM sessions;`: the login you just made. Only a hash of the refresh token is stored.
+- **Architecture (3-tier):** browser (HTML/CSS/JS) → Node.js + Express REST API → PostgreSQL (data, sessions) + Redis (OTPs, rate limits).
+- Credit line: "I designed this architecture and the clash-detection model, and built v1."
+- **Clash detection as a vector:** each booking is a point in (room, floor, time). Time is split into 15-minute blocks. Two bookings clash when they share a room and overlap in time. A clash returns HTTP 409, and a database lock makes sure only one of two teachers who click at the same moment gets the room.
+- **Data design:** users, sessions, floors, rooms, batches, timetable, bookings, cancellations, student and teacher profiles.
+
+**7:00 – 8:20: v1 demo on `main`**
+
+1. OTP login with an `@spit.ac.in` email.
+2. Admin adds a floor and a room. The timetable page plans a batch's week.
+3. Teacher holds a free room. Then try an overlapping hold to show the **409 "Room already occupied"** clash.
+4. Teacher releases a timetabled class for today, and the room turns green.
+
+**8:20 – 8:40: Database + Redis, logged in as super admin (max 20 s)**
+
+1. `psql $DATABASE_URL -c '\dt'`: the tables from the data design.
+2. `SELECT id, email, role FROM users;`: roles in the database.
+3. `SELECT user_id, login_at, left(refresh_hash,12) FROM sessions;`: only a hash of the refresh token is stored.
 4. `redis-cli KEYS 'otp:*'` and `TTL` on that key: the OTP expires by itself.
 
-**2:30 – 3:20: Limitations of v1 (about 8 s each)**
+**8:40 – 9:30: v1 limitations, which became our change requests (about 8 s each)**
 
-1. **Hard to run.** It needs PostgreSQL and Redis running before it even starts. There is no fallback, so a quick demo or a fresh laptop setup is painful.
-2. **No live alerts.** The building view only refreshes every 30 seconds, and no one is told when a room is held or freed. Staff have to keep checking.
-3. **Empty on first start.** Only the super admin is created. Every floor, room, teacher and timetable entry has to be typed in by hand, and there are no demo accounts.
-4. **Loose student sign-up.** Any `@spit.ac.in` email that logs in is turned into a student account automatically, named after the email prefix. There is no separate registration step.
-5. **Students still have to look things up.** There is no next-class countdown. A student opens the timetable and finds their batch themselves.
-6. **Too many roles and a fixed clock.** The extra *timetable manager* role overlaps with teacher and admin, and the app always uses the real time, so a class can only be shown live during college hours.
+1. **Hard to run:** it won't start unless PostgreSQL and Redis are running.
+2. **No live alerts:** the building view refreshes every 30 seconds, and nobody is told when a room is held or freed.
+3. **Empty on first start:** only the super admin exists, so all data is typed in by hand and there are no demo accounts.
+4. **Loose sign-up:** any `@spit.ac.in` email that logs in becomes a student automatically. There is no registration step.
+5. **No next-class view:** students must look up their batch in the timetable themselves.
+6. **Overlapping role and fixed clock:** *timetable manager* overlaps with admin, and the app can only be shown live during college hours.
 
-Hand-off line: "These are exactly the gaps v2 closes. Over to Puneet."
+Hand-off: "These six points became the change requests for our second increment. Puneet will show how v2 handles them."
 
-> ⚠️ v1 does **not** have in-memory mode. It needs PostgreSQL and Redis running with `DATABASE_URL` and `REDIS_URL` set. Test it before you record, or use screenshots.
+> ⚠️ v1 needs PostgreSQL and Redis running (`DATABASE_URL`, `REDIS_URL`). Test before recording, or use the Railway deployment / screenshots.
 
-## Puneet: v2 demo (3 min 20 s)
+## Part 3: Puneet (9:30 – 14:00, 4 min 30 s)
 
-**Setup:** check out `v2`, set `DEMO_TIME=10:30` in `.env` so classes are live, then run `npm start`. No database is needed. Open **two browser windows**: one as a teacher, one as an admin.
+**9:30 – 9:50: Maintenance framing**
 
-1. **3:20 – 3:40: Zero-setup start.** Show the terminal warnings "DATABASE\_URL not set — using in-memory PostgreSQL mock". The app is seeded with 6 floors, 72 rooms and 288 batches.
-2. **3:40 – 4:10: Student self-registration.** Enter a new `@spit.ac.in` email, copy the verification link from the terminal (single-use, valid 15 minutes), and register.
-3. **4:10 – 4:50: Student view.** Log in as `student.demo@spit.ac.in` (MCA · Sem 1 · A1). Show today's and the week's schedule and the **next-class countdown** widget.
-4. **4:50 – 5:50: Teacher holds a room.** Log in as `a.sharma@spit.ac.in`. Show a free room tile with "Free till …", **hold** it in 15-minute slots, then **release today's class** (the master timetable is unchanged).
-5. **5:50 – 6:20: Live bell (SSE).** In the admin window (`admin@spit.ac.in`), the notification bell updates instantly. The person who acted gets no alert for their own action.
-6. **6:20 – 6:40: 3D map and theme.** Open the Three.js map (x = rooms, y = floors, z = time), switch dark/light, and hand off to Aditi.
+"v2 is the maintenance phase. Each change request falls into a maintenance type: **corrective** (bug fixes), **adaptive** (making it run in new environments) and **perfective** (new features users asked for)."
 
-## Aditi: Code changes v1 → v2 (3 min 20 s)
+**9:50 – 12:10: v2 demo on `v2`**
 
-Open the GitHub compare view or VS Code. Spend about 28 seconds on each point.
+Setup: `DEMO_TIME=10:30` in `.env`, `npm start`, no database needed. Two browser windows: a teacher and an admin.
 
-1. **Registration and auth (`backend/auth.js`).** New `requestRegistration` and `completeRegistration` functions. The registration token is stored hashed in Redis with a 15-minute expiry. Login OTPs now go only to registered accounts. Cookies are marked secure only over HTTPS (`isHttps`).
-2. **Real-time alerts (`backend/notifications.js`, new).** It keeps a `Set` of SSE clients. `publishNotification()` inserts a row and pushes it to every connected staff member except the person who acted. There are two new tables: `notifications` and `notification_reads` (`last_read_id` tracks unread items).
-3. **Database fallback (`backend/db.js` + `backend/mock-db.js`, new).** If `DATABASE_URL` or `REDIS_URL` is missing or unreachable, the app switches to in-memory versions. The Redis mock is a `Map` that handles `EX`, `NX`, `INCR` and expiry. Real SQL errors are still reported.
-4. **Seed data (`backend/catalog.js`, new).** It always builds the same campus: 6 courses × 8 semesters × 6 batches, with weekly timetables that have no clashes.
-5. **Schema (`backend/schema.sql`).** The `timetable_manager` role is removed and existing accounts move to `teacher`, so v2 has 4 roles. Upgrade statements run on startup.
-6. **Developer tools.** `DEMO_TIME` in `schedule.js` fakes the time of day and is blocked in production. `npm run build` / `npm run lint` check the syntax of all JS files. The frontend grew too: `app.js` +815 lines, `style.css` +1,806 lines.
-7. **Close:** "v1 to v2: 30 files, +5.5k lines. Easier to run, real-time and self-service." Thank the audience.
+1. **Zero-setup start:** the terminal shows "DATABASE\_URL not set — using in-memory PostgreSQL mock". Seeded with 6 floors, 72 rooms and 288 batches.
+2. **Student registration:** a new `@spit.ac.in` email gets a single-use link valid for 15 minutes.
+3. **Student view** (`student.demo@spit.ac.in`): today's and the week's schedule, and the **next-class countdown**.
+4. **Teacher** (`a.sharma@spit.ac.in`): a room shows "Free till …". Hold it in 15-minute slots, then release today's class. Explain the colours: red = hold, purple = timetabled class, green = class freed today, gray = slot ended, blue = now.
+5. **Live bell:** the admin window (`admin@spit.ac.in`) gets the alert instantly. The person who acted gets none.
+
+**12:10 – 13:20: Code changes, old version → new version**
+
+| Change request (from v1) | What changed in code | Maintenance type |
+| --- | --- | --- |
+| Hard to run | `db.js` + new `mock-db.js`: falls back to in-memory PostgreSQL and Redis when they're missing | Adaptive |
+| Empty on first start | New `catalog.js`: same campus seeded every time, plus demo accounts | Perfective |
+| No live alerts | New `notifications.js`: Server-Sent Events; new tables `notifications`, `notification_reads` | Perfective |
+| Loose sign-up | `auth.js`: `requestRegistration` / `completeRegistration`, hashed 15-minute token in Redis; OTPs only for registered users | Perfective (security) |
+| No next-class view | `app.js` / `index.html`: next-class countdown widget | Perfective |
+| Overlapping role | `schema.sql`: `timetable_manager` merged into admin/teacher, 4 roles | Perfective |
+| Fixed clock | `schedule.js`: `DEMO_TIME`, blocked in production | Adaptive |
+| Bugs found in testing | "fixed bugs" commits on 1 Dec: auth, server and db fixes | Corrective |
+
+One line on size: 30 files changed, about +5,500 / −611 lines.
+
+**13:20 – 13:40: Testing**
+
+| Test case | Input | Expected result |
+| --- | --- | --- |
+| Overlapping hold | 9:15–9:45 when 9:00–9:30 is held | 409 Room already occupied |
+| Back-to-back hold | 9:30–9:45 after 9:00–9:30 | Allowed |
+| Wrong OTP | 5 wrong tries | Code deleted, must request again |
+| Not logged in | Call any API | 401 |
+| Student opens admin API | Student token | 403 |
+| Reused registration link | Same link twice | Rejected |
+
+Plus `npm run build` / `npm run lint` to check every JS file, and demo accounts for each role.
+
+**13:40 – 14:00: Conclusion and future scope**
+
+"ClassSync went from idea to two working increments. Next: HTTPS on a cloud provider, a real email service, the college's real room and batch data, and a mobile app. Thank you."
 
 ## Recording checklist
 
-- [ ] Aadesh: psql and redis-cli open in a terminal with queries typed ahead, plus v1 runs on `main` with real Postgres and Redis, or use screenshots.
-- [ ] Puneet: `DEMO_TIME=10:30` is set. Remove it after recording.
-- [ ] Two browser windows are ready for the SSE bell demo.
-- [ ] Restarting the server in in-memory mode resets bookings and accounts. Don't restart mid-demo.
-- [ ] Aditi: open the compare view `main...v2` ahead of time. Because there is no shared history, compare locally with `git diff main v2`.
-- [ ] Keep each hand-off line to one sentence so each person stays at 3:20 and the video at 10:00.
+- [ ] Everyone watches Aditi's 5-minute video first and avoids repeating it.
+- [ ] Aadesh: v1 running (or Railway link) and psql + redis-cli open with queries typed ahead.
+- [ ] Aadesh: test the overlapping-hold 409 before recording.
+- [ ] Puneet: `DEMO_TIME=10:30` set, two browser windows ready. Don't restart the server mid-demo (in-memory data resets).
+- [ ] Ma'am told us not to remove the timetable manager role, so present it as "merged into admin", and be ready to explain why.
+- [ ] Target 14:00 total, inside the 12–15 minute range.
